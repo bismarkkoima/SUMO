@@ -1,4 +1,5 @@
 <resources>
+    <string name="page_failed">The calculator could not start. Update Android System WebView in the Play Store, then tap here to try again.</string>
     <color name="body">#1C1E22</color>
     <color name="icon_back">#F0B429</color>
     <style name="App" parent="android:Theme.Material.NoActionBar">

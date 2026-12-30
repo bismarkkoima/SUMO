@@ -8,13 +8,16 @@ import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
+import android.os.SystemClock;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 import java.io.IOException;
 import java.util.Map;
 
@@ -24,11 +27,28 @@ public class MainActivity extends Activity {
     private static final Map<String, String> TYPES = Map.of(
             "html", "text/html", "js", "text/javascript", "svg", "image/svg+xml", "png", "image/png",
             "woff2", "font/woff2", "webmanifest", "application/manifest+json");
+    private FrameLayout frame;
     private WebView web;
+    private long lastFailure = -300001;
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        frame = new FrameLayout(this);
+        frame.setBackgroundColor(getColor(R.color.body));
+        if (Build.VERSION.SDK_INT >= 30) { // keep clear of the status bar, camera cut-out and gesture bar
+            getWindow().setDecorFitsSystemWindows(false);
+            frame.setOnApplyWindowInsetsListener((v, in) -> {
+                android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
+        setContentView(frame);
+        openPage();
+    }
+
+    private void openPage() {
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.body));
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -41,25 +61,20 @@ public class MainActivity extends Activity {
         s.setTextZoom(100);           // key labels must fit their keys
         web.addJavascriptInterface(new Bridge(), "SumoApp");
         web.setWebViewClient(new Assets());
-
-        FrameLayout frame = new FrameLayout(this);
-        frame.setBackgroundColor(getColor(R.color.body));
         frame.addView(web);
-        if (Build.VERSION.SDK_INT >= 30) { // keep clear of the status bar, camera cut-out and gesture bar
-            getWindow().setDecorFitsSystemWindows(false);
-            frame.setOnApplyWindowInsetsListener((v, in) -> {
-                android.graphics.Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                v.setPadding(i.left, i.top, i.right, i.bottom);
-                return WindowInsets.CONSUMED;
-            });
-        }
-        setContentView(frame);
         web.loadUrl("https://" + HOST + "/index.html");
     }
 
-    @Override protected void onPause() { super.onPause(); web.onPause(); }
-    @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onDestroy() { ((FrameLayout) web.getParent()).removeView(web); web.destroy(); super.onDestroy(); }
+    private void closePage() {
+        if (web == null) return;
+        frame.removeView(web);
+        web.destroy();
+        web = null;
+    }
+
+    @Override protected void onPause() { super.onPause(); if (web != null) web.onPause(); }
+    @Override protected void onResume() { super.onResume(); if (web != null) web.onResume(); }
+    @Override protected void onDestroy() { closePage(); super.onDestroy(); }
 
     private class Bridge {
         @JavascriptInterface
@@ -84,6 +99,26 @@ public class MainActivity extends Activity {
         @Override
         public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             return !HOST.equals(r.getUrl().getHost());
+        }
+
+        /** Android can stop the page's process, for example when memory is short. Reopen it rather than closing the app. */
+        @Override
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            if (v != web) return true;
+            closePage();
+            long now = SystemClock.elapsedRealtime();
+            if (!d.didCrash() || now - lastFailure > 300000) openPage();
+            else { // crashed twice within five minutes: say so instead of looping
+                TextView t = new TextView(MainActivity.this);
+                t.setText(R.string.page_failed);
+                t.setTextSize(18);
+                t.setGravity(android.view.Gravity.CENTER);
+                t.setPadding(64, 64, 64, 64);
+                t.setOnClickListener(x -> { frame.removeView(t); openPage(); });
+                frame.addView(t);
+            }
+            if (d.didCrash()) lastFailure = now;
+            return true;
         }
     }
 }
