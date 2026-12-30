@@ -1,0 +1,36 @@
+plugins { id 'com.android.application' }
+
+// The app ships the web files from the top of the repository
+def web = layout.buildDirectory.dir('web')
+def copyWeb = tasks.register('copyWeb', Sync) {
+    from(rootDir.parentFile) { include 'index.html', 'engine.js', 'screen.js', 'app.js', 'icon.svg', 'manifest.webmanifest', 'icon-*.png', 'fonts/**' }
+    into web
+}
+preBuild.dependsOn copyWeb
+
+def signFile = rootProject.file('keystore.properties')
+def sign = new Properties()
+if (signFile.exists()) signFile.withInputStream { sign.load(it) }
+
+android {
+    namespace 'io.github.bismarkkoima.sumo'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'io.github.bismarkkoima.sumo'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    sourceSets.main.assets.srcDirs = [web.get().asFile]
+    signingConfigs {
+        if (signFile.exists()) release {
+            storeFile file(sign.storeFile)
+            storePassword sign.storePassword
+            keyAlias sign.keyAlias
+            keyPassword sign.keyPassword
+        }
+    }
+    buildTypes { release { if (signFile.exists()) signingConfig signingConfigs.release } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}

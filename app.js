@@ -236,7 +236,7 @@
     if (MODES[c] && c !== 'calc') return MODES[c]();
     if (c === 'reset') return reset();
     if (c === 'hist') return hist.length ? list('HISTORY', hist.map(h => [plain(h.e), () => { home(calcView(clone(h.e))); }])) : note('NO HISTORY YET');
-    if (c === 'copy') { const r = shown(), t = r ? (r.row ? plain(r.row) : E.fmt(r.v, set).replace('E', 'e')) : v.ed ? plain(v.ed.root) : ''; if (!t) return note('NOTHING TO COPY'); return navigator.clipboard ? void navigator.clipboard.writeText(t).then(() => { note('COPIED'); draw(); }, () => { note('COPY WAS BLOCKED'); draw(); }) : note('COPY WAS BLOCKED'); }
+    if (c === 'copy') { const r = shown(), t = r ? (r.row ? plain(r.row) : E.fmt(r.v, set).replace('E', 'e')) : v.ed ? plain(v.ed.root) : ''; if (!t) return note('NOTHING TO COPY'); return copyText(t); }
     if (v.type === 'error') { pop(); const u = V(); if (u.ed && c === 'left') u.ed.i = u.ed.row.length; return; }
     if (v.type === 'list') {
       const n = v.items.length, w = v.big ? 3 : 1;
@@ -381,6 +381,14 @@
   const liveEl = document.getElementById('live'); const say2 = s => { if (liveEl.textContent !== s) liveEl.textContent = s; };
   function splash() { S.clear(); S.text('SUMO', 44, 34, false, 3); S.invert(0, 10, S.W, 48); S.flush(); setTimeout(draw, 650); }
 
+  // Browsers only allow copying once the finger lifts, but keys act on the way down
+  function copyText(t) {
+    const done = ok => { note(ok ? 'COPIED' : 'COPY WAS BLOCKED'); draw(); };
+    if (window.SumoApp) { window.SumoApp.copy(t); return done(true); }
+    const go = () => navigator.clipboard ? navigator.clipboard.writeText(t).then(() => done(true), () => done(false)) : done(false);
+    if (pad.querySelector('[data-p]')) addEventListener('pointerup', go, { once: true }); else go();
+  }
+
   // ---- feel ----
   let audio; const buzz = n => { try { navigator.vibrate && navigator.vibrate(n); } catch { } };
   function click() {
@@ -423,5 +431,5 @@
   }
   start();
   setInterval(() => { if (off || document.hidden) return; blink = !blink; S.setBlink(blink); if (V().ed && !V().ro) draw(); }, 530);
-  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });
+  if (!window.SumoApp && 'serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });
 }
