@@ -1,0 +1,22 @@
+# SUMO
+
+A heavyweight scientific calculator with a chunky dot-matrix screen. It runs in any browser, installs to the home screen and works offline.
+
+- Textbook input: fractions, roots, powers, logs, integrals, derivatives, sums and products
+- Exact answers (fractions, surds, multiples of pi), with S<=>D to switch to decimals
+- SOLVE and CALC, nine memories, history and undo
+- Modes: equations, function table, statistics and regression, Base-N
+- 18 physical constants and 20 unit conversions
+
+## Run
+
+No build step. Serve the folder and open it:
+
+    python3 -m http.server 8000
+
+## Files
+
+- `engine.js`: the maths
+- `screen.js`: the dot-matrix display and textbook layout
+- `app.js`: keys, editing and modes
+- `engine.test.js`: maths checks, run with `node engine.test.js`
